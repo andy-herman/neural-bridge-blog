@@ -13,7 +13,13 @@ export async function GET(context) {
     data: p.data,
   }));
 
-  const all = [...posts, ...research]
+  const notebook = (await getCollection('notebook', ({ data }) => !data.draft)).map(p => ({
+    type: 'notebook',
+    slug: p.slug,
+    data: { ...p.data, pubDate: p.data.date },
+  }));
+
+  const all = [...posts, ...research, ...notebook]
     .sort((a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf());
 
   return rss({
@@ -21,10 +27,11 @@ export async function GET(context) {
     description: 'Build-in-public hub for Neural Bridge and other projects.',
     site: context.site,
     items: all.map((item) => ({
-      title: item.type === 'research' ? `[Research] ${item.data.title}` : item.data.title,
+      title: item.type === 'research' ? `[Research] ${item.data.title}`
+        : item.type === 'notebook' ? `[Notebook] ${item.data.title}` : item.data.title,
       description: item.data.description,
       pubDate: item.data.pubDate,
-      link: `/${item.type === 'research' ? 'research' : 'posts'}/${item.slug}/`,
+      link: `/${item.type === 'post' ? 'posts' : item.type}/${item.slug}/`,
     })),
   });
 }

@@ -98,9 +98,33 @@ const buildlog = defineCollection({
   }),
 });
 
+// Lab notebook: short, dated field notes from running the agent substrate.
+// Each entry belongs to one research thread so notes can later feed a paper.
+// Entries publish on merge (no Monday queue, no tweet draft); draft: true
+// keeps one unlisted while it is reviewed.
+const notebook = defineCollection({
+  type: 'content',
+  schema: z.object({
+    title: z.string(),
+    description: z.string(),
+    date: z.coerce.date(),
+    thread: z.enum([
+      'silent-failure',
+      'agent-memory',
+      'trust-boundaries',
+      'evaluation',
+    ]),
+    status: z.enum(['open', 'closed']).default('open'),
+    // Slugs of related notebook entries, posts or research papers.
+    related: z.array(z.string()).default([]),
+    tags: z.array(z.string()).default([]),
+    draft: z.boolean().default(false),
+  }),
+});
+
 const agents = defineCollection({
   type: 'content',
   schema: agentProfileSchema,
 });
 
-export const collections = { posts, projects, research, buildlog, agents };
+export const collections = { posts, projects, research, buildlog, notebook, agents };

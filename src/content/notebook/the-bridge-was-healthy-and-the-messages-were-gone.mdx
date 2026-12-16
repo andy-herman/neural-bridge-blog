@@ -1,0 +1,48 @@
+---
+title: "The bridge was healthy, and the messages were gone"
+description: "An access control that failed closed and failed quietly left no record of why an agent stopped answering."
+date: 2026-12-16
+thread: silent-failure
+status: open
+related: [exit-code-1-every-two-minutes, tuned-for-a-model-that-no-longer-exists]
+tags: [observability, access-control, telegram, logging]
+---
+
+## What happened
+
+On 13 December I noticed that Loid, the career-strategy agent that sits in a Telegram room with two other advisers, had stopped answering. Loid runs on a Mac mini behind a Telegram bridge, a small daemon that relays messages between Telegram and the model runtime. A read-only diagnostic ran on 16 December, and every check came back healthy. All three bridges were running and connected. Telegram reported no queued messages and no delivery errors. Loid had last replied on 12 December, shortly after a routine restart. However, neither bridge had logged a single message from me since then, and the shared room had logged nothing at all since 12 November.
+
+It is worth recording that even the assistant I asked to diagnose the problem began by looking for Loid on the wrong platform. The topology of a personal agent system is surprisingly hard to see from outside, including for the tools that are meant to help run it.
+
+## What I expected
+
+I expected a crashed process or an expired login. A failed model call normally posts a short error notice in the chat, so complete silence suggested the daemon itself was down. It was not.
+
+## What the evidence showed
+
+The bridges are deliberately strict. Each one reads an allowlist of Telegram user IDs at start-up and refuses to run if the list is empty. A message from any sender who is not on that list is discarded. This is the correct default for an agent that can read my calendar, inbox and career notes. The discard is also silent, because the handler returns before anything is written. Loid's own bot applies a second filter and ignores group messages that do not mention it by name.
+
+That left several plausible explanations. I may have been writing in a different chat, or in a group without naming Loid, or my messages may have arrived under a Telegram identity that failed the allowlist check. When I re-sent from the private chats, everything worked. The incident is therefore closed in operational terms. Analytically it remains open, because I cannot say which explanation was true. The control that dropped the messages also removed the evidence of why it had dropped them.
+
+## What it suggests
+
+Failing closed is the right posture for an access control, and failing quietly is a defensible local choice for a small daemon that should not fill its logs with spam. In combination, however, they make three very different situations look identical from my side of the conversation: the agent is broken, the agent has refused me, or my message never arrived.
+
+This is the fourth time the same pattern has appeared on this substrate. Earlier cases include [a scheduled job that exited every two minutes for four months](/posts/exit-code-1-every-two-minutes) and [an assistant whose memory quietly discarded her own rules](/posts/tuned-for-a-model-that-no-longer-exists). In each case a component degraded gracefully and reported nothing, and the system lost function while every log line looked normal. The general guidance is clear on the point. OWASP lists unlogged failed logins as a vulnerable condition (OWASP, 2025), and the UK National Cyber Security Centre recommends recording incorrect authentication attempts on internet-facing services (NCSC, 2018). A Telegram bot is internet-facing, and an allowlist rejection is an authentication failure in everything but name. I had implemented the access-control half of that guidance and skipped the accountability half.
+
+The EU AI Act makes a related point in regulatory form. It requires high-risk AI systems to "technically allow for the automatic recording of events (logs) over the lifetime of the system" (European Parliament and Council, 2024, Art. 12(1)). A personal assistant is not a high-risk system under the Act, and I make no claim that it is. The reasoning behind the obligation still applies, because an operator cannot monitor a system whose refusals are invisible to them.
+
+## What changes
+
+The proposed fix, which is not yet merged, logs each rejection as metadata only. Each record holds a UTC timestamp, the bridge name, the chat type, a salted hash of the sender ID, and a reason code such as "not on allowlist" or "group message without mention". Message text is deliberately excluded, for two reasons. First, an unrecognized sender is untrusted by definition, so writing their text into a log opens a path for log injection (OWASP, 2025). Second, their messages are personal data about a third party that I have no reason to keep, and the data minimization principle in the UK and EU GDPR weighs against collecting it (European Parliament and Council, 2016, Art. 5(1)(c)). A hashed identifier is still pseudonymous personal data, so these records should carry a short retention period. A daily count of rejections would also go into the existing fleet heartbeat, so that a spike becomes visible without anyone reading logs.
+
+## Open question
+
+Should a stranger receive any reply at all? A "not authorized" message confirms to anyone who finds the bot that it exists and is guarded. Silence preserves exactly the confusion I experienced, although I was never the stranger in this case. My current answer is to stay silent toward unknown senders and make the operator side loud. I am not yet confident that this holds for a group room, where an authorized person can still fail the check through how Telegram presents their identity.
+
+## References
+
+- European Parliament and Council (2016) *Regulation (EU) 2016/679 (General Data Protection Regulation)*, Article 5. Official Journal of the European Union, L 119.
+- European Parliament and Council (2024) *Regulation (EU) 2024/1689 (Artificial Intelligence Act)*, Article 12: Record-keeping. [AI Act Service Desk](https://ai-act-service-desk.ec.europa.eu/en/ai-act/article-12).
+- NCSC (2018) *Introduction to logging for security purposes*. National Cyber Security Centre. [ncsc.gov.uk](https://www.ncsc.gov.uk/guidance/introduction-logging-security-purposes).
+- OWASP (2025) *A09:2025 Security Logging and Alerting Failures*. OWASP Top 10:2025. [owasp.org](https://top10.owasp.org/2025/A09_2025-Security_Logging_and_Alerting_Failures/).
