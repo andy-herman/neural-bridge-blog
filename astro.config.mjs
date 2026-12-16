@@ -26,6 +26,7 @@ function hiddenPaths(collection, flag) {
 const hidden = new Set([
   ...hiddenPaths('posts', 'draft'),
   ...hiddenPaths('research', 'draft'),
+  ...hiddenPaths('notebook', 'draft'),
   ...hiddenPaths('projects', 'unlisted'),
 ]);
 

@@ -1,0 +1,49 @@
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '../../components/BaseLayout.astro';
+import { readingTime } from '../../lib/reading-time';
+
+const THREAD_LABELS: Record<string, string> = {
+  'silent-failure': 'Silent failure',
+  'agent-memory': 'Agent memory',
+  'trust-boundaries': 'Trust boundaries',
+  'evaluation': 'Evaluation',
+};
+
+const entries = (await getCollection('notebook', ({ data }) => !data.draft))
+  .sort((a, b) => b.data.date.valueOf() - a.data.date.valueOf());
+
+function dateLabel(d: Date): string {
+  return d.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' });
+}
+---
+<BaseLayout title="Lab notebook · neural-bridge.dev" description="Short field notes from running a personal multi-agent system: what broke, what I expected, and what the evidence showed." wide>
+  <header class="mb-12 pt-4">
+    <p class="font-mono text-xs text-rust-500 uppercase tracking-wider mb-3">// Field notes</p>
+    <h1 class="font-serif text-4xl sm:text-5xl font-semibold tracking-tight mb-4" style="font-variation-settings: 'opsz' 96, 'SOFT' 60;">Lab notebook</h1>
+    <p class="font-serif italic text-lg text-cream-800 dark:text-cream-200 max-w-2xl">
+      Short notes from running Neural Bridge day to day. Each one records what happened, what I expected, and what the evidence showed, and belongs to a research thread that later feeds the longer <a href="/research" class="text-rust-500 underline underline-offset-4">papers</a>.
+    </p>
+  </header>
+
+  {entries.length === 0 && (
+    <p class="font-serif italic text-cream-800 dark:text-cream-300">No entries yet.</p>
+  )}
+
+  <ol class="space-y-10">
+    {entries.map((entry) => (
+      <li class="border-t border-cream-200 dark:border-cream-900 pt-6">
+        <div class="flex flex-wrap items-baseline gap-x-4 font-mono text-[11px] tracking-wider uppercase text-cream-800 dark:text-cream-300 mb-2">
+          <time datetime={entry.data.date.toISOString()}>{dateLabel(entry.data.date)}</time>
+          <span class="text-rust-500">/ {THREAD_LABELS[entry.data.thread]}</span>
+          <span class="opacity-60">· {entry.data.status}</span>
+          <span class="opacity-60">· {readingTime(entry.body)} min read</span>
+        </div>
+        <a href={`/notebook/${entry.slug}`} class="group block">
+          <h2 class="font-serif text-2xl font-semibold tracking-tight group-hover:text-rust-500 transition-colors">{entry.data.title}</h2>
+          <p class="font-serif text-cream-800 dark:text-cream-200 mt-2 max-w-3xl">{entry.data.description}</p>
+        </a>
+      </li>
+    ))}
+  </ol>
+</BaseLayout>
